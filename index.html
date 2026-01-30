@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>iBooth Pro | Simetris</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-url: url('https://files.catbox.moe/q3lcv3.jpeg');
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+        body, html { height: 100vh; width: 100vw; font-family: 'Plus Jakarta Sans', sans-serif; color: white; overflow: hidden; background: #000; }
+
+        #master-bg { position: fixed; inset: 0; background: var(--bg-url) center/cover no-repeat; z-index: 1; transition: 0.8s ease; }
+        .overlay { position: fixed; inset: 0; backdrop-filter: blur(50px) brightness(0.5); background: rgba(0, 0, 0, 0.4); z-index: 2; }
+
+        .app { position: relative; z-index: 10; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 50px 20px 60px 20px; }
+
+        /* Camera Box */
+        .cam-container {
+            width: 100%; max-width: 320px; aspect-ratio: 1/1;
+            background: #000; border-radius: 40px; overflow: hidden;
+            border: 2px solid rgba(255, 255, 255, 0.2); position: relative;
+            box-shadow: 0 0 30px rgba(255,255,255,0.1);
+        }
+        video { width: 100%; height: 100%; object-fit: cover; }
+        .mirror { transform: scaleX(-1); }
+
+        /* Filter iPhone Style */
+        .f-bw { filter: grayscale(1) contrast(1.2); }
+        .f-rona { filter: saturate(1.7) contrast(1.1) brightness(1.1); }
+        .f-retro { filter: sepia(0.4) contrast(0.9) brightness(1.1); }
+
+        /* Navigation Dock */
+        .dock {
+            background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(20px);
+            padding: 8px 12px; border-radius: 30px; display: flex; gap: 8px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .btn-dock {
+            padding: 10px 18px; border-radius: 20px; border: none;
+            background: transparent; color: white; font-size: 0.65rem;
+            font-weight: 800; cursor: pointer; transition: 0.3s;
+        }
+        .btn-dock.active { background: white; color: black; box-shadow: 0 0 15px white; }
+
+        /* Main Controls (Simetris) */
+        .main-controls { display: flex; align-items: center; justify-content: center; gap: 30px; width: 100%; }
+        
+        .side-btn {
+            width: 50px; height: 50px; border-radius: 50%; border: none;
+            background: rgba(255,255,255,0.1); color: white; font-size: 1.2rem;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+        }
+        .side-btn.active { background: #FFD60A; color: black; }
+
+        .shutter {
+            width: 85px; height: 85px; border-radius: 50%; border: 4px solid white;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .shutter-in { width: 68px; height: 68px; border-radius: 50%; background: white; }
+
+        /* Result Modal */
+        #modal {
+            position: fixed; inset: 0; z-index: 100; display: none;
+            flex-direction: column; align-items: center; justify-content: center;
+            backdrop-filter: blur(60px) brightness(0.6); padding: 20px;
+        }
+
+        .frame-card {
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+            padding: 20px; border-radius: 30px; width: 100%; max-width: 300px;
+            display: flex; flex-direction: column; gap: 20px; align-items: center;
+        }
+
+        .gallery-row { display: flex; gap: 10px; overflow-x: auto; width: 100%; padding: 5px; scrollbar-width: none; }
+        .gallery-row::-webkit-scrollbar { display: none; }
+        .f-opt { min-width: 45px; height: 45px; border-radius: 12px; cursor: pointer; border: 2px solid transparent; }
+        .f-opt.active { border-color: #00fff2; }
+
+        .preview-scroll { width: 180px; height: 400px; border-radius: 10px; overflow-y: scroll; scrollbar-width: none; }
+        .preview-scroll::-webkit-scrollbar { display: none; }
+        .strip-final { padding: 10px; display: flex; flex-direction: column; gap: 8px; transition: 0.3s; }
+        .strip-final img { width: 100%; aspect-ratio: 1/1; object-fit: cover; }
+
+        .btn-dl { background: white; color: black; border: none; padding: 18px; border-radius: 40px; font-weight: 800; width: 100%; max-width: 260px; margin-top: 15px; }
+
+        #flash { position: fixed; inset: 0; background: white; opacity: 0; z-index: 999; pointer-events: none; }
+        #count { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; font-size: 7rem; font-weight: 800; }
+    </style>
+</head>
+<body>
+
+<div id="master-bg"></div>
+<div class="overlay"></div>
+<div id="flash"></div>
+
+<div class="app">
+    <div style="font-size: 0.55rem; letter-spacing: 4px; opacity: 0.4; font-weight: 800;">iBOOTH PRO SIMETRIS</div>
+
+    <div class="cam-container">
+        <video id="v" autoplay playsinline class="mirror"></video>
+        <div id="count"></div>
+    </div>
+
+    <div class="dock" id="filter-dock">
+        <button class="btn-dock" onclick="setF('f-bw', this)">BW</button>
+        <button class="btn-dock" onclick="setF('f-rona', this)">RONA</button>
+        <button class="btn-dock" onclick="setF('f-retro', this)">RETRO</button>
+    </div>
+
+    <div class="main-controls">
+        <button class="side-btn" onclick="swap()">🔄</button>
+        <div class="shutter" onclick="run()"><div class="shutter-in"></div></div>
+        <button id="f-btn" class="side-btn" onclick="tglFlash()">⚡</button>
+    </div>
+</div>
+
+<div id="modal">
+    <div class="frame-card">
+        <div style="font-size: 0.7rem; font-weight: 800; width: 100%; text-align: center;">CHOOSE YOUR FRAME</div>
+        <div class="gallery-row">
+            <div class="f-opt active" style="background: white;" onclick="setFrame('white', this)"></div>
+            <div class="f-opt" style="background: #1a1a1a;" onclick="setFrame('black', this)"></div>
+            <div class="f-opt" style="background: linear-gradient(45deg, #ff9a9e, #fad0c4);" onclick="setFrame('pink', this)"></div>
+            <div class="f-opt" style="background: linear-gradient(45deg, #a1c4fd, #c2e9fb);" onclick="setFrame('holo', this)"></div>
+            <div class="f-opt" style="background: linear-gradient(45deg, #f6d365, #fda085);" onclick="setFrame('gold', this)"></div>
+        </div>
+        <div class="preview-scroll">
+            <div class="strip-final" id="stp" style="background: white;"></div>
+        </div>
+    </div>
+    
+    <button class="btn-dl" onclick="save()">SAVE COLLECTION</button>
+    <label class="btn-dl" style="background:rgba(255,255,255,0.1); color:white; border:1px solid rgba(255,255,255,0.2); display:flex; align-items:center; justify-content:center;">
+        CUSTOM BG <input type="file" accept="image/*" style="display:none" onchange="upBG(this)">
+    </label>
+    <button onclick="location.reload()" style="background:none; border:none; color:white; opacity:0.3; font-size:0.6rem; margin-top:10px;">RETAKE SESSION</button>
+</div>
+
+<canvas id="cvs" style="display:none"></canvas>
+
+<script>
+    const v = document.getElementById('v'), count = document.getElementById('count'), stp = document.getElementById('stp'), mbg = document.getElementById('master-bg');
+    let photos = [], curF = '', isFlash = false, isFront = true, currentFrame = 'white';
+
+    async function init(mode) {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: mode } });
+        v.srcObject = stream;
+        v.className = isFront ? 'mirror ' + curF : curF;
+    }
+    init('user');
+
+    function swap() { isFront = !isFront; init(isFront ? 'user' : 'environment'); }
+    function tglFlash() { isFlash = !isFlash; document.getElementById('f-btn').classList.toggle('active'); }
+
+    function setF(f, b) {
+        if(curF === f) { curF = ''; b.classList.remove('active'); }
+        else {
+            document.querySelectorAll('.btn-dock').forEach(o => o.classList.remove('active'));
+            curF = f; b.classList.add('active');
+        }
+        v.className = isFront ? 'mirror ' + curF : curF;
+    }
+
+    function setFrame(type, b) {
+        document.querySelectorAll('.f-opt').forEach(o => o.classList.remove('active'));
+        b.classList.add('active');
+        currentFrame = type;
+        const frames = {
+            white: 'white', black: '#1a1a1a', 
+            pink: 'linear-gradient(45deg, #ff9a9e, #fad0c4)', 
+            holo: 'linear-gradient(45deg, #a1c4fd, #c2e9fb)',
+            gold: 'linear-gradient(45deg, #f6d365, #fda085)'
+        };
+        stp.style.background = frames[type];
+    }
+
+    function upBG(i) {
+        if(i.files[0]) {
+            const r = new FileReader();
+            r.onload = (e) => mbg.style.backgroundImage = `url(${e.target.result})`;
+            r.readAsDataURL(i.files[0]);
+        }
+    }
+
+    async function run() {
+        photos = []; stp.innerHTML = '';
+        for(let i=0; i<4; i++) {
+            for(let c=3; c>0; c--) { count.innerText = c; await new Promise(r => setTimeout(r, 800)); }
+            count.innerText = '';
+            if(isFlash) {
+                document.getElementById('flash').style.opacity = 1;
+                setTimeout(() => document.getElementById('flash').style.opacity = 0, 100);
+            }
+            snap();
+            await new Promise(r => setTimeout(r, 500));
+        }
+        document.getElementById('modal').style.display = 'flex';
+    }
+
+    function snap() {
+        const c = document.getElementById('cvs'), x = c.getContext('2d');
+        c.width = 1000; c.height = 1000;
+        if(curF === 'f-bw') x.filter = 'grayscale(1) contrast(1.2)';
+        if(curF === 'f-rona') x.filter = 'saturate(1.7) contrast(1.1) brightness(1.1)';
+        if(curF === 'f-retro') x.filter = 'sepia(0.4) contrast(0.9) brightness(1.1)';
+        if(isFront) { x.translate(1000, 0); x.scale(-1, 1); }
+        x.drawImage(v, 0, 0, 1000, 1000);
+        const data = c.toDataURL('image/jpeg', 0.9);
+        photos.push(data);
+        const img = document.createElement('img'); img.src = data; stp.appendChild(img);
+    }
+
+    function save() {
+        const f = document.createElement('canvas'), x = f.getContext('2d');
+        f.width = 1080; f.height = 1920;
+        const bgImg = new Image();
+        bgImg.src = window.getComputedStyle(mbg).backgroundImage.slice(5, -2);
+        bgImg.onload = () => {
+            x.drawImage(bgImg, 0, 0, 1080, 1920);
+            const sw = 450, sh = 1650, sx = (1080-sw)/2, sy = (1920-sh)/2;
+            
+            if(currentFrame === 'white') x.fillStyle = "white";
+            else if(currentFrame === 'black') x.fillStyle = "#1a1a1a";
+            else {
+                const grd = x.createLinearGradient(sx, sy, sx+sw, sy+sh);
+                if(currentFrame === 'pink') { grd.addColorStop(0, '#ff9a9e'); grd.addColorStop(1, '#fad0c4'); }
+                if(currentFrame === 'holo') { grd.addColorStop(0, '#a1c4fd'); grd.addColorStop(1, '#c2e9fb'); }
+                if(currentFrame === 'gold') { grd.addColorStop(0, '#f6d365'); grd.addColorStop(1, '#fda085'); }
+                x.fillStyle = grd;
+            }
+            x.shadowBlur = 40; x.shadowColor = "rgba(0,0,0,0.5)";
+            x.fillRect(sx, sy, sw, sh);
+            x.shadowBlur = 0;
+
+            let loaded = 0;
+            photos.forEach((src, i) => {
+                const img = new Image(); img.src = src;
+                img.onload = () => {
+                    x.drawImage(img, sx+25, sy+30+(i*400), 400, 400);
+                    if(++loaded === 4) {
+                        const a = document.createElement('a'); a.download = 'iboot-pro.jpg';
+                        a.href = f.toDataURL('image/jpeg', 0.95); a.click();
+                    }
+                };
+            });
+        };
+    }
+</script>
+</body>
+</html>
